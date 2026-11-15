@@ -1777,7 +1777,7 @@
             if (error) {
                 console.error("Errore salvataggio scheda:", error);
                 pulsante.innerText = 'Salva scheda';
-                alert("Si è verificato un errore durante il salvataggio nel Cloud.");
+                alert(String(error.message).includes('nome_gia_usato') ? MSG_NOME_GIA_USATO : "Si è verificato un errore durante il salvataggio nel Cloud.");
                 return;
             }
 
@@ -2276,14 +2276,18 @@
             document.getElementById('fg-nuovo-nome').focus();
         }
 
+        // Nome dell'atleta: si confronta senza maiuscole e spazi in più (come fa il server, SQL 10); si mostra come è stato scritto
+        const nomeConfronto = n => String(n || '').trim().replace(/\s+/g, ' ').toLowerCase();
+        const MSG_NOME_GIA_USATO = "Hai già un atleta con questo nome. Aggiungi un dettaglio (es. l'iniziale del cognome) per distinguerli.";
+
         async function creaAtletaTrainer() {
             const nome = document.getElementById('fg-nuovo-nome').value.trim();
             const pin = document.getElementById('fg-nuovo-pin').value.trim();
 
             if (!nome) { alert("Scrivi il nome dell'atleta."); return; }
             if (!/^\d{6}$/.test(pin)) { alert("Il PIN deve essere di 6 cifre."); return; }
-            if (atletiTrainer.some(a => a.nome.trim().toLowerCase() === nome.toLowerCase())) {
-                alert("Hai già un atleta con questo nome. Aggiungi un dettaglio (es. l'iniziale del cognome) per distinguerli.");
+            if (atletiTrainer.some(a => nomeConfronto(a.nome) === nomeConfronto(nome))) {
+                alert(MSG_NOME_GIA_USATO);
                 return;
             }
 
@@ -2296,7 +2300,7 @@
             if (error) {
                 console.error(error);
                 document.getElementById('fg-crea').innerText = 'Crea atleta';
-                alert("Errore durante la creazione dell'atleta.");
+                alert(String(error.message).includes('nome_gia_usato') ? MSG_NOME_GIA_USATO : "Errore durante la creazione dell'atleta.");
                 return;
             }
 
