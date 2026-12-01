@@ -1,0 +1,48 @@
+# Supabase sempre attivo
+# Nel repository schede-allenamento va in: .github/workflows/supabase-attivo.yml
+# Ogni 3 giorni fa una domanda di sola lettura al database (funzione ping, SQL 11),
+# così il progetto gratuito non va in pausa. Si avvia anche a mano da Actions → "Run workflow".
+# Se la domanda fallisce, il workflow finisce in errore e GitHub manda una mail.
+
+name: Supabase sempre attivo
+
+on:
+  schedule:
+    - cron: '17 6 */3 * *'   # alle 6:17 (ora di Londra) dei giorni 1, 4, 7, … del mese
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write   # serve solo all'ultimo passo (tenere acceso il workflow)
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Domanda di sola lettura a Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SUPABASE_URL:-}" ] || [ -z "${SUPABASE_ANON_KEY:-}" ]; then
+            echo "::error::Mancano i secret SUPABASE_URL o SUPABASE_ANON_KEY"
+            exit 1
+          fi
+          risposta=$(curl -sS --fail-with-body --max-time 30 \
+            --retry 3 --retry-delay 20 --retry-all-errors \
+            -X POST "${SUPABASE_URL%/}/rest/v1/rpc/ping" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{}')
+          echo "Risposta di Supabase: $risposta"
+          if [ "$risposta" != '"ok"' ]; then
+            echo "::error::Supabase non ha risposto 'ok' (progetto in pausa o funzione ping mancante?)"
+            exit 1
+          fi
+
+      - name: Tieni acceso il workflow (GitHub lo spegne dopo 60 giorni senza attività)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/supabase-attivo.yml/enable"
